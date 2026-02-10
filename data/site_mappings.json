@@ -1034,7 +1034,7 @@
       "urlPattern": "muamat.com",
       "pathPattern": "/classifieds/login.html",
       "category": "Classifieds Submission",
-      "spamScore": 5.0,
+      "spamScore": 5.0, 
       "mappings": {
         "email": "#user_mail"
       }

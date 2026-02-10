@@ -2734,7 +2734,7 @@ I will now provide the screenshot. Extract and deliver the file per the rules ab
   $("#htmlToMappingCopy")?.addEventListener("click", () => {
     const v = $("#htmlToMappingOutput")?.value?.trim();
     if (!v) { toast("Pehle Generate karo", "warn"); return; }
-    navigator.clipboard.writeText(v).then(() => toast("Copied", "success")).catch(() => toast("Copy failed", "warn"));
+    navigator.clipboard.writeText(v).then(() => toast("Copied", "success")).catch(() => toast("Copy failed", "warn"));  
   });
 
   /* -------------------- BUTTONS -------------------- */
