@@ -207,7 +207,7 @@
         box-shadow: 0 0 16px rgba(255,255,255,.22);
       }
 
-      input[type="file"][hidden]{ display:none; }
+      input[type="file"][hidden], #hfImportRow[hidden]{ display:none; }
 
       /* Premium segmented tabs */
       .tabs{
@@ -914,6 +914,7 @@
             <span class="dot"></span> Choose File
           </label>
           <input type="file" id="hfExcelFile" data-hf-excel accept=".xlsx,.csv" hidden />
+          <select id="hfImportRow" class="input" title="Imported row chuno" hidden></select>
 
           <!-- Copy Prompt removed -->
 
@@ -1008,6 +1009,7 @@
               <h3>About / Description</h3>
               <div class="row-3">
                 <div class="field"><label>Title</label><input id="title" class="input" placeholder="e.g - Sr Business Analyst (Finance)"></div>
+                <div class="field"><label>Company</label><input id="company" class="input" placeholder="e.g - Example Pvt Ltd"></div>
                 <div class="field"><label>Category</label><input id="category" class="input" placeholder="e.g - IT / Software"></div>
                 <div class="field"><label>Sub Category</label><input id="subcategory" class="input" placeholder="e.g - Backend / Java"></div>
               </div>
@@ -1230,12 +1232,12 @@
           <div class="section" style="grid-column:1/-1;margin-top:12px;">
             <h3>Bulk URL opener</h3>
             <div class="field">
-              <label>Paste URLs or any text (max 500 URLs)</label>
+              <label>Paste URLs or any text (50 URLs per click)</label>
               <textarea id="bulkUrlsInput" class="input" placeholder="Har line pe URL, ya koi bhi text jisme https:// links ho"></textarea>
             </div>
             <div class="field" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
               <button id="bulkUrlsOpen" class="btnx"><span class="dot"></span> Open pasted URLs</button>
-              <span class="miniText">All URLs will open in new tabs (same window, max 500).</span>
+              <span class="miniText">50 URLs open per click; the rest stay in the box for the next click.</span>
             </div>
           </div>
         </div>
