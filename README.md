@@ -11,6 +11,8 @@ Chrome side-panel extension (Manifest V3) that fills signup and listing forms fr
 - **Autofill ON:** fills every page you open, passwords included. Text you typed is kept.
 - **Hard Fill:** fills the current tab and replaces existing values.
 - **Sites Opener:** filter the catalog and open up to 50 sites at once.
+- **Monthly Sites:** pick a month, filter by task, DA or spam score, and open up to 50 sites.
+- **Auto Run:** tick the permission box, filter mapped sites, pick a batch (10/20/30) and how many tabs at once (max 10). HyperFill opens and fills each site; you press Submit. A CAPTCHA shows a notification and a red badge. Closing a tab or pressing Done opens the next site.
 
 The profile, passwords included, is stored unencrypted in `chrome.storage.local`.
 
@@ -20,3 +22,4 @@ The profile, passwords included, is stored unencrypted in `chrome.storage.local`
 - `background.js`: opens the panel, serves the JSON data.
 - `data/site_mappings.json`: per-site selectors.
 - `data/sites_catalog.json`: sites for the opener.
+- `data/monthly_sites.json`: month-wise sites for the Monthly Sites tab.

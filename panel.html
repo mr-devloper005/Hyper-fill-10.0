@@ -208,6 +208,11 @@
       }
 
       input[type="file"][hidden], #hfImportRow[hidden]{ display:none; }
+      .consentBox{ display:flex; gap:10px; align-items:flex-start; margin-bottom:12px; padding:12px;
+        border:1px solid rgba(251,191,36,.45); border-radius:14px; background:rgba(251,191,36,.08);
+        font-size:13px; line-height:1.4; cursor:pointer; }
+      .consentBox input{ margin-top:3px; width:18px; height:18px; flex:none; }
+      .seg{ flex-wrap:wrap; justify-content:center; }
 
       /* Premium segmented tabs */
       .tabs{
@@ -888,7 +893,7 @@
 
       /* Small */
       @media (max-width:520px){
-        .seg button{ min-width:120px; }
+        .seg button{ min-width:0; padding:10px 12px; }
         .footer{ gap:10px; }
       }
     </style>
@@ -927,6 +932,8 @@
           <div class="seg">
             <button id="tabFill" data-tab="fill" class="active">Autofill</button>
             <button id="tabSites" data-tab="sites">Sites Opener</button>
+            <button id="tabMonthly" data-tab="monthly">Monthly Sites</button>
+            <button id="tabRunner" data-tab="runner">Auto Run</button>
           </div>
         </div>
       </div>
@@ -1239,6 +1246,158 @@
               <button id="bulkUrlsOpen" class="btnx"><span class="dot"></span> Open pasted URLs</button>
               <span class="miniText">50 URLs open per click; the rest stay in the box for the next click.</span>
             </div>
+          </div>
+        </div>
+
+        <div id="viewMonthly" style="display:none;">
+          <div class="section" style="grid-column:1/-1;margin-bottom:12px;">
+            <h3>Monthly Sites</h3>
+            <div class="filtersWrap">
+              <div class="field">
+                <label for="monthlyMonth">Month</label>
+                <!-- no "input" class: the Clear button blanks every .input -->
+                <select id="monthlyMonth"></select>
+              </div>
+              <div class="field">
+                <label for="monthlySearch">Search site</label>
+                <input id="monthlySearch" class="input" placeholder="Type site name..." />
+              </div>
+              <div class="field">
+                <label>Filter by Task</label>
+                <div class="msWrap">
+                  <div class="ms" id="msMonthlyTask">
+                    <button type="button" class="msBtn" id="monthlyTaskMSBtn">
+                      <span class="msLabel">
+                        <span class="msTitle">Task Type</span>
+                        <span class="msValue" id="monthlyTaskMSVal">All</span>
+                      </span>
+                      <span class="msChevron">▾</span>
+                    </button>
+                    <div class="msMenu">
+                      <input class="msSearch" id="monthlyTaskSearch" placeholder="Search task..." />
+                      <div id="monthlyTaskItems"></div>
+                      <div class="msFoot">
+                        <button type="button" class="msMiniBtn" id="monthlyTaskClear">Clear</button>
+                        <button type="button" class="msMiniBtn" id="monthlyTaskAll">Select All</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="metricBox da">
+                <div class="metricTop">
+                  <div>
+                    <div class="metricTitle">DA (Domain Authority)</div>
+                    <div class="metricHint">Quick presets or drag range</div>
+                  </div>
+                  <div class="metricVal"><span id="monthlyDaMinVal">0</span> — <span id="monthlyDaMaxVal">100</span></div>
+                </div>
+                <div class="metricPresets" id="monthlyDaPresets">
+                  <button type="button" class="mPreset" data-min="0" data-max="40">0–40</button>
+                  <button type="button" class="mPreset" data-min="41" data-max="60">41–60</button>
+                  <button type="button" class="mPreset" data-min="61" data-max="80">61–80</button>
+                  <button type="button" class="mPreset" data-min="81" data-max="100">81–100</button>
+                </div>
+                <div class="dualRange">
+                  <input id="monthlyDaMin" type="range" min="0" max="100" value="0" />
+                  <input id="monthlyDaMax" type="range" min="0" max="100" value="100" />
+                </div>
+              </div>
+              <div class="metricBox spam">
+                <div class="metricTop">
+                  <div>
+                    <div class="metricTitle">Spam Score</div>
+                    <div class="metricHint">Lower is better (filter range)</div>
+                  </div>
+                  <div class="metricVal"><span id="monthlySpamMinVal">0</span> — <span id="monthlySpamMaxVal">100</span></div>
+                </div>
+                <div class="metricPresets" id="monthlySpamPresets">
+                  <button type="button" class="mPreset" data-min="0" data-max="5">0–5</button>
+                  <button type="button" class="mPreset" data-min="6" data-max="15">6–15</button>
+                  <button type="button" class="mPreset" data-min="16" data-max="100">16+</button>
+                </div>
+                <div class="dualRange">
+                  <input id="monthlySpamMin" type="range" min="0" max="100" value="0" />
+                  <input id="monthlySpamMax" type="range" min="0" max="100" value="100" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section" style="grid-column:1/-1;">
+            <div class="sitesBar">
+              <div class="sitesBarLeft">
+                <span class="miniText">
+                  <span id="monthlyCount">0</span> sites found | <span id="monthlySelectedCount">0</span> selected (max 50)
+                </span>
+                <div class="sitesBarActions">
+                  <button id="monthlySelectAll" class="pillBtnSmall"><span class="dot"></span> Select All Filtered</button>
+                  <button id="monthlyClearAll" class="pillBtnSmall"><span class="dot"></span> Clear All</button>
+                </div>
+              </div>
+              <button id="monthlyOpenSelected" class="pillBtn" disabled>
+                <span class="dot"></span> Open Selected (<span id="monthlyOpenCount">0</span>)
+              </button>
+            </div>
+            <div class="sitesList" id="monthlyTableBody"></div>
+          </div>
+        </div>
+
+        <div id="viewRunner" style="display:none;">
+          <div class="section" style="grid-column:1/-1;margin-bottom:12px;">
+            <h3>Auto Run</h3>
+            <label class="consentBox">
+              <input type="checkbox" id="runnerConsent" />
+              <span>I allow HyperFill to open tabs in my Chrome and fill login/signup forms on mapped sites. I will press Submit and solve CAPTCHAs myself.</span>
+            </label>
+            <div class="filtersWrap">
+              <div class="field">
+                <label for="runnerSearch">Search mapped site</label>
+                <input id="runnerSearch" class="input" placeholder="Type site name..." />
+              </div>
+              <!-- selects have no "input" class: the Clear button blanks every .input -->
+              <div class="row-2">
+                <div class="field">
+                  <label for="runnerKind">Form type</label>
+                  <select id="runnerKind">
+                    <option value="">All</option>
+                    <option value="Login">Login</option>
+                    <option value="Signup">Signup</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="runnerCategory">Category</label>
+                  <select id="runnerCategory"><option value="">All</option></select>
+                </div>
+              </div>
+              <div class="row-2">
+                <div class="field">
+                  <label for="runnerBatch">Batch size</label>
+                  <select id="runnerBatch">
+                    <option value="10">10 sites</option>
+                    <option value="20">20 sites</option>
+                    <option value="30">30 sites</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="runnerParallel">Ek saath tabs (max 10)</label>
+                  <select id="runnerParallel"></select>
+                </div>
+              </div>
+            </div>
+            <p class="miniText"><span id="runnerAvailable">0</span> mapped sites | <span id="runnerRemaining">0</span> abhi tak nahi khuli</p>
+            <div class="sitesBarActions">
+              <button id="runnerStart" class="pillBtn" disabled><span class="dot"></span> Start next batch</button>
+              <button id="runnerStop" class="pillBtnSmall" disabled><span class="dot"></span> Stop</button>
+              <button id="runnerReset" class="pillBtnSmall"><span class="dot"></span> Reset progress</button>
+              <button id="runnerClear" class="pillBtnSmall"><span class="dot"></span> Clear list</button>
+            </div>
+          </div>
+
+          <div class="section" style="grid-column:1/-1;">
+            <p class="miniText" id="runnerSummary">Abhi koi batch nahi</p>
+            <div class="sitesList" id="runnerList"></div>
           </div>
         </div>
 

@@ -911,9 +911,10 @@
         const go = async (profile) => {
           const res = await safeGet(["autofillEnabled"]);
           const enabled = res?.autofillEnabled !== undefined ? res.autofillEnabled : true;
-          if (!enabled && !msg.force) { sendResponse({ ok: false, filled: 0, error: "disabled" }); return; }
+          // Auto Run tabs fill even when the Autofill toggle is off
+          if (!enabled && !msg.force && !msg.runner) { sendResponse({ ok: false, filled: 0, error: "disabled" }); return; }
           const filled = await runFill(profile, !!msg.force);
-          sendResponse({ ok: filled > 0, filled });
+          sendResponse({ ok: filled > 0, filled, captcha: hasCaptcha() });
         };
         if (msg.profile) go(msg.profile);
         else safeGet(["profile"]).then((r) => go(r?.profile || null));
@@ -922,6 +923,35 @@
       if (msg.action === "toggleAutofill") { sendResponse({ ok: true }); return true; }
     });
   } catch {}
+
+  // CAPTCHA the user has to solve. Invisible reCAPTCHA v3 (the corner badge) needs no user step.
+  const CAPTCHA_SEL = [
+    'iframe[src*="recaptcha"]', 'iframe[src*="hcaptcha"]', 'iframe[src*="challenges.cloudflare.com"]',
+    'iframe[src*="arkoselabs"]', 'iframe[src*="funcaptcha"]', ".g-recaptcha", ".h-captcha", ".cf-turnstile",
+    'img[src*="captcha" i]', 'img[alt*="captcha" i]', 'input[name*="captcha" i]', 'input[id*="captcha" i]',
+  ].join(", ");
+  function hasCaptcha() {
+    try {
+      return Array.from(document.querySelectorAll(CAPTCHA_SEL)).some((el) => {
+        if (el.closest(".grecaptcha-badge")) return false;
+        const r = el.getBoundingClientRect();
+        return r.width >= 40 && r.height >= 20 && getComputedStyle(el).visibility !== "hidden";
+      });
+    } catch { return false; }
+  }
+
+  // Tell the background when a CAPTCHA shows up later (e.g. after the user clicks a button).
+  // Top frame only, once per page; the background ignores tabs that aren't in an Auto Run.
+  let captchaReported = false, captchaTimer = null;
+  const scheduleCaptchaCheck = () => {
+    if (captchaReported || window !== window.top || captchaTimer) return;
+    captchaTimer = setTimeout(() => {
+      captchaTimer = null;
+      if (!isExtAlive() || !hasCaptcha()) return;
+      captchaReported = true;
+      try { chrome.runtime.sendMessage({ action: "hfCaptcha" }, () => void chrome.runtime.lastError); } catch {}
+    }, 700);
+  };
 
   let autorunTimer = null;
   const scheduleAutorun = (delay = 200) => {
@@ -940,7 +970,7 @@
   else window.addEventListener("DOMContentLoaded", autorun, { once: true });
 
   if (window.MutationObserver) {
-    const mo = new MutationObserver(() => scheduleAutorun(160));
+    const mo = new MutationObserver(() => { scheduleAutorun(160); scheduleCaptchaCheck(); });
     try { mo.observe(document.documentElement, { childList: true, subtree: true }); } catch {}
   }
 

@@ -681,28 +681,19 @@ I will now provide the screenshot. Extract and deliver the file per the rules ab
   });
 
   /* -------------------- TAB TOGGLE (Autofill / Sites) -------------------- */
+  const TABS = { fill: ["tabFill", "viewFill"], sites: ["tabSites", "viewSites"], monthly: ["tabMonthly", "viewMonthly"], runner: ["tabRunner", "viewRunner"] };
   function setActiveTab(tab) {
-    const fill = document.getElementById("viewFill");
-    const sites = document.getElementById("viewSites");
-    const tabFill = document.getElementById("tabFill");
-    const tabSites = document.getElementById("tabSites");
-    if (!fill || !sites || !tabFill || !tabSites) return;
-
-    if (tab === "sites") {
-      fill.style.display = "none";
-      sites.style.display = "block";
-      tabFill.classList.remove("active");
-      tabSites.classList.add("active");
-    } else {
-      fill.style.display = "block";
-      sites.style.display = "none";
-      tabFill.classList.add("active");
-      tabSites.classList.remove("active");
+    for (const [name, [btnId, viewId]] of Object.entries(TABS)) {
+      document.getElementById(btnId)?.classList.toggle("active", name === tab);
+      const view = document.getElementById(viewId);
+      if (view) view.style.display = name === tab ? "block" : "none";
     }
   }
 
   document.getElementById("tabFill")?.addEventListener("click", () => setActiveTab("fill"));
   document.getElementById("tabSites")?.addEventListener("click", () => setActiveTab("sites"));
+  document.getElementById("tabMonthly")?.addEventListener("click", () => setActiveTab("monthly"));
+  document.getElementById("tabRunner")?.addEventListener("click", () => setActiveTab("runner"));
 
   /* -------------------- SITE MAPPINGS (DATASET) -------------------- */
   function getSiteMappings() {
@@ -1177,15 +1168,14 @@ I will now provide the screenshot. Extract and deliver the file per the rules ab
     if (openBtn) openBtn.disabled = sitesSelected.size === 0;
   }
 
-  function renderSitesTable() {
-    const body = document.getElementById("sitesTableBody");
-    if (!body) return;
+  // Used by Sites Opener and Monthly Sites
+  function renderSiteCards(body, list, selectedSet, onSelectionChange) {
 
     body.innerHTML = "";
     const maxSelect = 50;
 
-    sitesFiltered.forEach((s, index) => {
-      const isChecked = sitesSelected.has(s.id);
+    list.forEach((s, index) => {
+      const isChecked = selectedSet.has(s.id);
       
       const card = document.createElement("div");
       card.className = `siteCard ${isChecked ? 'selected' : ''}`;
@@ -1199,18 +1189,18 @@ I will now provide the screenshot. Extract and deliver the file per the rules ab
       cb.checked = isChecked;
       cb.addEventListener("change", () => {
         if (cb.checked) {
-          if (sitesSelected.size >= maxSelect) {
+          if (selectedSet.size >= maxSelect) {
             cb.checked = false;
             toast(`Max ${maxSelect} sites ek baar me select kar sakte ho`, "warn");
             return;
           }
-          sitesSelected.add(s.id);
+          selectedSet.add(s.id);
           card.classList.add("selected");
         } else {
-          sitesSelected.delete(s.id);
+          selectedSet.delete(s.id);
           card.classList.remove("selected");
         }
-        updateSitesCounts();
+        onSelectionChange();
       });
       checkboxWrapper.appendChild(cb);
       
@@ -1247,6 +1237,13 @@ I will now provide the screenshot. Extract and deliver the file per the rules ab
         meta.appendChild(spamBadge);
       }
       
+      if (s.traffic) {
+        const trBadge = document.createElement("span");
+        trBadge.className = "siteCardBadge";
+        trBadge.textContent = `Traffic: ${s.traffic}`;
+        meta.appendChild(trBadge);
+      }
+
       // Category Badge
       if (s.category) {
         const catBadge = document.createElement("span");
@@ -1302,7 +1299,12 @@ I will now provide the screenshot. Extract and deliver the file per the rules ab
       body.appendChild(card);
     });
 
-    updateSitesCounts();
+    onSelectionChange();
+  }
+
+  function renderSitesTable() {
+    const body = document.getElementById("sitesTableBody");
+    if (body) renderSiteCards(body, sitesFiltered, sitesSelected, updateSitesCounts);
   }
 
   async function initSitesOpener() {
@@ -1390,6 +1392,274 @@ I will now provide the screenshot. Extract and deliver the file per the rules ab
       if (rest.length) bulkInput.value = rest.join("\n");
       toast(rest.length ? `Opening ${urls.length} URLs, ${rest.length} baaki: dobara click karo` : `Opening ${urls.length} URLs`, "success");
     });
+  }
+
+  /* --- Monthly Sites (data/monthly_sites.json) --- */
+  let monthlyMonths = [];
+  let monthlyFiltered = [];
+  const monthlySelected = new Set();
+  const monthlyTasks = new Set();
+
+  const currentMonthSites = () =>
+    monthlyMonths[Number(document.getElementById("monthlyMonth")?.value || 0)]?.sites || [];
+
+  function updateMonthlyCounts() {
+    const set = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = n; };
+    set("monthlyCount", monthlyFiltered.length);
+    set("monthlySelectedCount", monthlySelected.size);
+    set("monthlyOpenCount", monthlySelected.size);
+    const btn = document.getElementById("monthlyOpenSelected");
+    if (btn) btn.disabled = monthlySelected.size === 0;
+  }
+
+  function renderMonthly() {
+    const body = document.getElementById("monthlyTableBody");
+    if (body) renderSiteCards(body, monthlyFiltered, monthlySelected, updateMonthlyCounts);
+  }
+
+  function applyMonthlyFilters() {
+    const num = (id) => Number(document.getElementById(id)?.value || 0);
+    const q = (document.getElementById("monthlySearch")?.value || "").trim().toLowerCase();
+    const daMin = num("monthlyDaMin"), daMax = num("monthlyDaMax");
+    const ssMin = num("monthlySpamMin"), ssMax = num("monthlySpamMax");
+    monthlyFiltered = currentMonthSites().filter((s) =>
+      (!q || s.name.includes(q)) &&
+      (!monthlyTasks.size || s.tasks.some((t) => monthlyTasks.has(t))) &&
+      s.da >= daMin && s.da <= daMax &&
+      s.spamScore >= ssMin && s.spamScore <= ssMax
+    );
+    renderMonthly();
+  }
+
+  async function initMonthlySites() {
+    const monthEl = document.getElementById("monthlyMonth");
+    if (!monthEl) return;
+    try {
+      const data = await (await fetch(chrome.runtime.getURL("data/monthly_sites.json"))).json();
+      monthlyMonths = data.months || [];
+    } catch (err) {
+      console.error("Monthly sites load failed:", err);
+      toast("Monthly sites load nahi hui", "warn");
+      return;
+    }
+    monthEl.replaceChildren(
+      ...monthlyMonths.map((m, i) => new Option(`${m.name} (${m.sites.length} sites)`, String(i)))
+    );
+
+    setupMultiSelect({
+      msId: "msMonthlyTask",
+      btnId: "monthlyTaskMSBtn",
+      valId: "monthlyTaskMSVal",
+      searchId: "monthlyTaskSearch",
+      itemsId: "monthlyTaskItems",
+      clearId: "monthlyTaskClear",
+      allId: "monthlyTaskAll",
+      options: new Set(monthlyMonths.flatMap((m) => m.sites.flatMap((s) => s.tasks))),
+      selectedSet: monthlyTasks,
+      onChange: applyMonthlyFilters,
+    });
+    for (const [k, presets] of [["Da", "monthlyDaPresets"], ["Spam", "monthlySpamPresets"]]) {
+      const minId = `monthly${k}Min`, maxId = `monthly${k}Max`;
+      const sync = setupDualRange({
+        minId, maxId, minValId: `${minId}Val`, maxValId: `${maxId}Val`, onChange: applyMonthlyFilters,
+      });
+      wirePresets(presets, (mn, mx) => {
+        document.getElementById(minId).value = String(mn);
+        document.getElementById(maxId).value = String(mx);
+        sync();
+      });
+    }
+
+    // Selection belongs to one month, so a month change starts fresh
+    monthEl.addEventListener("change", () => {
+      monthlySelected.clear();
+      applyMonthlyFilters();
+    });
+    document.getElementById("monthlySearch")?.addEventListener("input", applyMonthlyFilters);
+
+    document.getElementById("monthlySelectAll")?.addEventListener("click", () => {
+      for (const s of monthlyFiltered) {
+        if (monthlySelected.size >= 50) break;
+        monthlySelected.add(s.id);
+      }
+      renderMonthly();
+      toast(`${monthlySelected.size} sites selected (max 50)`, "info");
+    });
+    document.getElementById("monthlyClearAll")?.addEventListener("click", () => {
+      monthlySelected.clear();
+      renderMonthly();
+    });
+    document.getElementById("monthlyOpenSelected")?.addEventListener("click", () => {
+      // One site can be listed under two tasks; open it once
+      const urls = new Set(currentMonthSites().filter((s) => monthlySelected.has(s.id)).map((s) => s.url));
+      urls.forEach((url) => chrome.tabs.create({ url, active: false }));
+      toast(`Opening ${urls.size} sites`, "success");
+    });
+    applyMonthlyFilters();
+  }
+
+  /* --- Auto Run (the runner itself is in background.js) --- */
+  const RUN_STATUS = {
+    queued: ["Line mein", ""],
+    opening: ["Khul raha hai / bhar raha hai", "da"],
+    filled: ["Bhar diya: check karke Submit dabao", "task"],
+    captcha: ["CAPTCHA: aap bharo, phir Submit", "spam"],
+    nofill: ["Fields nahi mile: khud bharo", "spam"],
+    closed: ["Tab band", ""],
+    done: ["Done", "task"],
+    skipped: ["Skip", ""],
+    failed: ["Nahi khula", "spam"],
+    stopped: ["Roka", ""],
+  };
+  const RUN_OPEN = new Set(["opening", "filled", "captcha", "nofill"]);
+  let runnerSites = [];
+  let runnerState = null;
+
+  const sendBg = (msg) => new Promise((resolve) => {
+    chrome.runtime.sendMessage(msg, (r) =>
+      resolve(chrome.runtime.lastError ? { ok: false, error: chrome.runtime.lastError.message } : r || { ok: false }));
+  });
+
+  // Mapping names look like "500px.com — Login"
+  const siteKind = (name) => {
+    const k = (String(name || "").split(" — ")[1] || "").toLowerCase();
+    return /sign\s*up|register/.test(k) ? "Signup" : /log\s*in|sign\s*in/.test(k) ? "Login" : "Other";
+  };
+
+  async function runnerProcessed() {
+    const { hfRunProcessed = [] } = await chrome.storage.local.get("hfRunProcessed");
+    return new Set(hfRunProcessed);
+  }
+
+  function runnerFiltered() {
+    const q = ($("#runnerSearch")?.value || "").trim().toLowerCase();
+    const kind = $("#runnerKind")?.value || "";
+    const cat = $("#runnerCategory")?.value || "";
+    return runnerSites.filter((s) =>
+      (!q || s.name.toLowerCase().includes(q) || s.url.includes(q)) &&
+      (!kind || s.kind === kind) &&
+      (!cat || s.category === cat));
+  }
+
+  async function updateRunnerCounts() {
+    const done = await runnerProcessed();
+    const list = runnerFiltered();
+    $("#runnerAvailable").textContent = list.length;
+    $("#runnerRemaining").textContent = list.filter((s) => !done.has(s.id)).length;
+  }
+
+  function renderRunner(run) {
+    runnerState = run || null;
+    const items = run?.items || [];
+    const body = $("#runnerList");
+    body.replaceChildren(...items.map((it) => {
+      const [text, cls] = RUN_STATUS[it.status] || [it.status, ""];
+      const card = document.createElement("div");
+      card.className = "siteCard" + (it.status === "captcha" ? " selected" : "");
+      const info = document.createElement("div");
+      info.className = "siteCardInfo";
+      const name = document.createElement("div");
+      name.className = "siteCardName";
+      name.textContent = it.name;
+      const url = document.createElement("div");
+      url.className = "siteCardUrl";
+      url.textContent = it.url;
+      const meta = document.createElement("div");
+      meta.className = "siteCardMeta";
+      const badge = document.createElement("span");
+      badge.className = `siteCardBadge ${cls}`;
+      badge.textContent = text;
+      meta.append(badge);
+      if (RUN_OPEN.has(it.status)) {
+        for (const [act, label] of [["focus", "Tab kholo"], ["done", "Done"], ["skipped", "Skip"]]) {
+          const b = document.createElement("button");
+          b.className = "pillBtnSmall";
+          b.dataset.act = act;
+          b.dataset.id = it.id;
+          b.textContent = label;
+          meta.append(b);
+        }
+      }
+      info.append(name, url, meta);
+      card.append(info);
+      return card;
+    }));
+    const count = (st) => items.filter((i) => st.includes(i.status)).length;
+    $("#runnerSummary").textContent = items.length
+      ? `${count(["queued"])} line mein | ${count([...RUN_OPEN])} khule (max ${run.parallel}) | ` +
+        `${count(["captcha"])} CAPTCHA | ${count(["done", "closed", "skipped"])} khatam`
+      : "Abhi koi batch nahi";
+    $("#runnerStart").disabled = !!run?.active || !$("#runnerConsent").checked;
+    $("#runnerStop").disabled = !run?.active;
+  }
+
+  async function initRunner() {
+    const { sites } = await getSiteMappings();
+    runnerSites = (Array.isArray(sites) ? sites : [])
+      .filter((s) => s?.urlPattern && s.mappings && Object.keys(s.mappings).length)
+      .map((s) => ({
+        id: s.id || `${s.urlPattern}${s.pathPattern || ""}`,
+        name: s.name || s.urlPattern,
+        url: `https://${s.urlPattern}${s.pathPattern || "/"}`,
+        kind: siteKind(s.name),
+        category: s.category || "",
+      }));
+    $("#runnerCategory").append(
+      ...[...new Set(runnerSites.map((s) => s.category).filter(Boolean))].sort().map((c) => new Option(c, c)));
+    $("#runnerParallel").append(
+      ...Array.from({ length: 10 }, (_, i) => new Option(String(i + 1), String(i + 1), i === 9, i === 9)));
+
+    const consent = $("#runnerConsent");
+    const { runnerConsent } = await chrome.storage.local.get("runnerConsent");
+    consent.checked = !!runnerConsent;
+    consent.addEventListener("change", async () => {
+      await chrome.storage.local.set({ runnerConsent: consent.checked ? Date.now() : 0 });
+      if (!consent.checked && runnerState?.active) {
+        await sendBg({ action: "runnerStop" });
+        toast("Permission hatayi: Auto Run ruk gaya", "warn");
+      }
+      renderRunner(runnerState);
+    });
+
+    ["runnerSearch", "runnerKind", "runnerCategory"].forEach((id) =>
+      $("#" + id).addEventListener(id === "runnerSearch" ? "input" : "change", updateRunnerCounts));
+
+    $("#runnerStart").addEventListener("click", async () => {
+      if (!consent.checked) { toast("Pehle permission checkbox tick karo", "warn"); return; }
+      const profile = await loadProfile();
+      if (!profile) { toast("Pehle Autofill tab mein profile Save karo", "warn"); return; }
+      const done = await runnerProcessed();
+      const batch = runnerFiltered().filter((s) => !done.has(s.id)).slice(0, Number($("#runnerBatch").value));
+      if (!batch.length) { toast("Is filter mein sab sites ho chuki hain. Reset progress karo.", "info"); return; }
+      const r = await sendBg({ action: "runnerStart", parallel: $("#runnerParallel").value, items: batch });
+      toast(r.ok ? `${batch.length} sites ka batch shuru` : r.error || "Start nahi hua", r.ok ? "success" : "warn");
+    });
+    $("#runnerStop").addEventListener("click", async () => {
+      await sendBg({ action: "runnerStop" });
+      toast("Ruk gaya. Khule tabs waise hi hain.", "info");
+    });
+    $("#runnerReset").addEventListener("click", async () => {
+      await chrome.storage.local.remove("hfRunProcessed");
+      toast("Progress reset: saari sites dobara aayengi", "info");
+    });
+    $("#runnerClear").addEventListener("click", async () => {
+      const r = await sendBg({ action: "runnerClear" });
+      if (!r.ok) toast(r.error || "Clear nahi hua", "warn");
+    });
+    $("#runnerList").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-act]");
+      if (!b) return;
+      if (b.dataset.act === "focus") sendBg({ action: "runnerFocus", id: b.dataset.id });
+      else sendBg({ action: "runnerMark", id: b.dataset.id, status: b.dataset.act });
+    });
+
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "session" && changes.hfRun) renderRunner(changes.hfRun.newValue);
+      if (area === "local" && changes.hfRunProcessed) updateRunnerCounts();
+    });
+    const { hfRun } = await chrome.storage.session.get("hfRun");
+    renderRunner(hfRun);
+    updateRunnerCounts();
   }
 
   function extractUrls(text) {
@@ -1541,6 +1811,6 @@ I will now provide the screenshot. Extract and deliver the file per the rules ab
     renderToggleUI(enabled);
     refreshSiteMappingsCount();
     setActiveTab("fill");
-    await initSitesOpener();
+    await Promise.all([initSitesOpener(), initMonthlySites(), initRunner()]);
   })();
 })();
