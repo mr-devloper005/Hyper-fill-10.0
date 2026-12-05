@@ -934,6 +934,7 @@
             <button id="tabSites" data-tab="sites">Sites Opener</button>
             <button id="tabMonthly" data-tab="monthly">Monthly Sites</button>
             <button id="tabRunner" data-tab="runner">Auto Run</button>
+            <button id="tabIndex" data-tab="index">Indexing</button>
           </div>
         </div>
       </div>
@@ -1398,6 +1399,45 @@
           <div class="section" style="grid-column:1/-1;">
             <p class="miniText" id="runnerSummary">Abhi koi batch nahi</p>
             <div class="sitesList" id="runnerList"></div>
+          </div>
+        </div>
+
+        <div id="viewIndex" style="display:none;">
+          <div class="section" style="grid-column:1/-1;margin-bottom:12px;">
+            <h3>Indexing</h3>
+            <p class="miniText">Google ke paas doosri sites ke pages ke liye koi free submit API nahi hai. Yahan teen free tareeke hain: IndexNow (Bing, Yandex, Naver, Seznam, Yep) apni sites ke liye, ek hub page jo crawlers ko aapke backlinks tak le jaaye, aur Google mein manual check.</p>
+            <div class="field">
+              <label for="indexUrls">URLs (<span id="indexUrlCount">0</span>)</label>
+              <textarea id="indexUrls" class="input" placeholder="Har line pe ek URL: live backlinks ya apni site ke pages"></textarea>
+            </div>
+          </div>
+
+          <div class="section" style="grid-column:1/-1;margin-bottom:12px;">
+            <h3>1. IndexNow: apni sites</h3>
+            <p class="miniText">Sirf woh sites jinke server par aap file daal sakte ho (client ya agency site). Add karne par key file download hogi: use site ke root par upload karo, phir Verify.</p>
+            <div class="field" style="display:flex;gap:10px;">
+              <input id="indexHost" class="input" placeholder="www.example.com" />
+              <button id="indexAddSite" class="pillBtnSmall"><span class="dot"></span> Add site</button>
+            </div>
+            <p class="miniText" id="indexSitesEmpty">Abhi koi site add nahi hai.</p>
+            <div class="sitesList" id="indexSites"></div>
+            <button id="indexSubmit" class="pillBtn"><span class="dot"></span> Submit to IndexNow</button>
+            <pre class="miniText" id="indexResult" style="white-space:pre-wrap;"></pre>
+          </div>
+
+          <div class="section" style="grid-column:1/-1;margin-bottom:12px;">
+            <h3>2. Backlinks hub page</h3>
+            <p class="miniText">Upar ke backlinks ki ek HTML list aur sitemap banta hai. Dono apni site par upload karo (client ki main site ke bajaye agency ki site behtar hai), sitemap Search Console mein ek baar add karo, phir hub page ka URL upar paste karke IndexNow par bhejo.</p>
+            <div class="field" style="display:flex;gap:10px;">
+              <input id="indexHubUrl" class="input" placeholder="https://www.example.com/mentions.html" />
+              <button id="indexHubBuild" class="pillBtnSmall"><span class="dot"></span> Download</button>
+            </div>
+          </div>
+
+          <div class="section" style="grid-column:1/-1;">
+            <h3>3. Google index check</h3>
+            <p class="miniText">Har click par 10 URLs ki "site:" search khulti hai. Result khud dekho: result aaya to index hai. Bahut tez chalane par Google CAPTCHA dikha sakta hai.</p>
+            <button id="indexGoogleCheck" class="pillBtn"><span class="dot"></span> Next 10 in Google</button>
           </div>
         </div>
 

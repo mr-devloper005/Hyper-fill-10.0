@@ -681,7 +681,7 @@ I will now provide the screenshot. Extract and deliver the file per the rules ab
   });
 
   /* -------------------- TAB TOGGLE (Autofill / Sites) -------------------- */
-  const TABS = { fill: ["tabFill", "viewFill"], sites: ["tabSites", "viewSites"], monthly: ["tabMonthly", "viewMonthly"], runner: ["tabRunner", "viewRunner"] };
+  const TABS = { fill: ["tabFill", "viewFill"], sites: ["tabSites", "viewSites"], monthly: ["tabMonthly", "viewMonthly"], runner: ["tabRunner", "viewRunner"], index: ["tabIndex", "viewIndex"] };
   function setActiveTab(tab) {
     for (const [name, [btnId, viewId]] of Object.entries(TABS)) {
       document.getElementById(btnId)?.classList.toggle("active", name === tab);
@@ -694,6 +694,7 @@ I will now provide the screenshot. Extract and deliver the file per the rules ab
   document.getElementById("tabSites")?.addEventListener("click", () => setActiveTab("sites"));
   document.getElementById("tabMonthly")?.addEventListener("click", () => setActiveTab("monthly"));
   document.getElementById("tabRunner")?.addEventListener("click", () => setActiveTab("runner"));
+  document.getElementById("tabIndex")?.addEventListener("click", () => setActiveTab("index"));
 
   /* -------------------- SITE MAPPINGS (DATASET) -------------------- */
   function getSiteMappings() {
@@ -1662,6 +1663,209 @@ I will now provide the screenshot. Extract and deliver the file per the rules ab
     updateRunnerCounts();
   }
 
+  /* --- Indexing: IndexNow for your own sites, a backlinks hub page, Google check --- */
+  // IndexNow reaches Bing, Yandex, Naver, Seznam and Yep (not Google), and only for hosts
+  // that serve the key file. Third-party backlink URLs can't be submitted directly.
+  const INDEXNOW_API = "https://api.indexnow.org/indexnow";
+  const INDEXNOW_STATUS = {
+    200: "OK: submit ho gaya", 202: "Accepted: key check hone ke baad process hoga",
+    400: "Bad request: URL format galat", 403: "Key file nahi mili ya key galat",
+    422: "URLs is site ke nahi hain ya key location galat", 429: "Bahut zyada requests: baad mein try karo",
+  };
+  const cleanHost = (h) => String(h || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const urlHost = (u) => { try { return new URL(u).hostname.toLowerCase(); } catch { return ""; } };
+  const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+  function downloadText(name, text, type = "text/plain") {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  async function getIndexSites() {
+    const { indexNowSites = [] } = await chrome.storage.local.get("indexNowSites");
+    return indexNowSites;
+  }
+  const setIndexSites = (list) => chrome.storage.local.set({ indexNowSites: list });
+
+  async function renderIndexSites() {
+    const list = await getIndexSites();
+    const body = $("#indexSites");
+    body.replaceChildren(...list.map((s) => {
+      const row = document.createElement("div");
+      row.className = "siteCard";
+      const info = document.createElement("div");
+      info.className = "siteCardInfo";
+      const name = document.createElement("div");
+      name.className = "siteCardName";
+      name.textContent = s.host;
+      const keyUrl = document.createElement("div");
+      keyUrl.className = "siteCardUrl";
+      keyUrl.textContent = `https://${s.host}/${s.key}.txt`;
+      const meta = document.createElement("div");
+      meta.className = "siteCardMeta";
+      for (const [act, label] of [["key", "Key file download"], ["verify", "Verify"], ["remove", "Remove"]]) {
+        const b = document.createElement("button");
+        b.className = "pillBtnSmall";
+        b.dataset.act = act;
+        b.dataset.host = s.host;
+        b.textContent = label;
+        meta.append(b);
+      }
+      info.append(name, keyUrl, meta);
+      row.append(info);
+      return row;
+    }));
+    $("#indexSitesEmpty").hidden = list.length > 0;
+  }
+
+  async function verifyKeyFile(site) {
+    try {
+      const r = await fetch(`https://${site.host}/${site.key}.txt`, { cache: "no-store" });
+      return r.ok && (await r.text()).trim() === site.key;
+    } catch { return false; }
+  }
+
+  async function submitIndexNow(urls) {
+    const sites = new Map((await getIndexSites()).map((s) => [s.host, s]));
+    const byHost = new Map();
+    const skipped = [];
+    for (const u of urls) {
+      const host = urlHost(u);
+      if (!sites.has(host)) { skipped.push(u); continue; }
+      if (!byHost.has(host)) byHost.set(host, []);
+      byHost.get(host).push(u);
+    }
+    const lines = [];
+    for (const [host, list] of byHost) {
+      const { key } = sites.get(host);
+      for (let i = 0; i < list.length; i += 10000) {
+        const urlList = list.slice(i, i + 10000);
+        let msg;
+        try {
+          const r = await fetch(INDEXNOW_API, {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify({ host, key, keyLocation: `https://${host}/${key}.txt`, urlList }),
+          });
+          msg = `${r.status} ${INDEXNOW_STATUS[r.status] || ""}`;
+        } catch (e) { msg = `Network error: ${e.message || e}`; }
+        lines.push(`${host}: ${urlList.length} URLs → ${msg}`);
+      }
+    }
+    if (skipped.length) {
+      lines.push(`${skipped.length} URLs skip: yeh aapki add ki hui sites par nahi hain (IndexNow sirf apni site ke URLs leta hai)`);
+    }
+    return lines.join("\n") || "Koi URL nahi mila";
+  }
+
+  function buildHubPage(hubUrl, links) {
+    const items = links.map((u) => `    <li><a href="${escHtml(u)}">${escHtml(u)}</a></li>`).join("\n");
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Profiles and mentions</title>
+  <link rel="canonical" href="${escHtml(hubUrl)}">
+</head>
+<body>
+  <h1>Profiles and mentions</h1>
+  <ul>
+${items}
+  </ul>
+</body>
+</html>
+`;
+    const day = new Date().toISOString().slice(0, 10);
+    const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${escHtml(hubUrl)}</loc><lastmod>${day}</lastmod></url>
+</urlset>
+`;
+    return { html, sitemap };
+  }
+
+  let googleCheckOffset = 0;
+
+  function initIndexing() {
+    const backlinks = () => extractUrls($("#indexUrls")?.value || "");
+    $("#indexUrls")?.addEventListener("input", () => {
+      googleCheckOffset = 0;
+      $("#indexUrlCount").textContent = backlinks().length;
+    });
+
+    $("#indexAddSite")?.addEventListener("click", async () => {
+      const host = cleanHost($("#indexHost").value);
+      if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) { toast("Sahi domain likho, jaise www.example.com", "warn"); return; }
+      const list = await getIndexSites();
+      if (list.some((s) => s.host === host)) { toast("Yeh site pehle se add hai", "info"); return; }
+      const key = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+      await setIndexSites([...list, { host, key }]);
+      $("#indexHost").value = "";
+      downloadText(`${key}.txt`, key);
+      renderIndexSites();
+      toast("Key file download hui: ise site ke root par upload karo, phir Verify", "success");
+    });
+
+    $("#indexSites")?.addEventListener("click", async (e) => {
+      const b = e.target.closest("button[data-act]");
+      if (!b) return;
+      const list = await getIndexSites();
+      const site = list.find((s) => s.host === b.dataset.host);
+      if (!site) return;
+      if (b.dataset.act === "key") downloadText(`${site.key}.txt`, site.key);
+      if (b.dataset.act === "verify") {
+        const ok = await verifyKeyFile(site);
+        toast(ok ? `${site.host}: key file mil gayi` : `${site.host}: https://${site.host}/${site.key}.txt nahi mili`, ok ? "success" : "warn");
+      }
+      if (b.dataset.act === "remove") {
+        await setIndexSites(list.filter((s) => s !== site));
+        renderIndexSites();
+      }
+    });
+
+    $("#indexSubmit")?.addEventListener("click", async () => {
+      const urls = backlinks();
+      if (!urls.length) { toast("Pehle URLs paste karo", "warn"); return; }
+      $("#indexResult").textContent = "Bhej raha hai...";
+      $("#indexResult").textContent = await submitIndexNow(urls);
+    });
+
+    $("#indexHubBuild")?.addEventListener("click", () => {
+      const hubUrl = $("#indexHubUrl").value.trim();
+      if (!/^https?:\/\/[^/]+\/\S*$/.test(hubUrl)) { toast("Hub page ka poora URL likho, jaise https://example.com/mentions.html", "warn"); return; }
+      const links = backlinks().filter((u) => u !== hubUrl);
+      if (!links.length) { toast("Pehle backlink URLs paste karo", "warn"); return; }
+      const { html, sitemap } = buildHubPage(hubUrl, links);
+      const file = new URL(hubUrl).pathname.split("/").pop() || "index.html";
+      downloadText(file.includes(".") ? file : `${file}.html`, html, "text/html");
+      downloadText("mentions-sitemap.xml", sitemap, "application/xml");
+      toast(`${links.length} links ka hub page aur sitemap download hua`, "success");
+    });
+
+    // Opens Google searches for a human to read; nothing is scraped
+    $("#indexGoogleCheck")?.addEventListener("click", () => {
+      const urls = backlinks();
+      if (!urls.length) { toast("Pehle URLs paste karo", "warn"); return; }
+      if (googleCheckOffset >= urls.length) {
+        googleCheckOffset = 0;
+        toast("Saare URLs khul chuke. Dobara click karne par shuru se khulenge.", "info");
+        return;
+      }
+      const batch = urls.slice(googleCheckOffset, googleCheckOffset + 10);
+      batch.forEach((u) => chrome.tabs.create({
+        url: `https://www.google.com/search?q=${encodeURIComponent("site:" + u.replace(/^https?:\/\//, ""))}`,
+        active: false,
+      }));
+      googleCheckOffset += batch.length;
+      toast(`Google check: ${googleCheckOffset}/${urls.length} khule. Agle 10 ke liye dobara click karo.`, "info");
+    });
+
+    renderIndexSites();
+  }
+
   function extractUrls(text) {
     if (!text) return [];
     const out = [];
@@ -1811,6 +2015,7 @@ I will now provide the screenshot. Extract and deliver the file per the rules ab
     renderToggleUI(enabled);
     refreshSiteMappingsCount();
     setActiveTab("fill");
+    initIndexing();
     await Promise.all([initSitesOpener(), initMonthlySites(), initRunner()]);
   })();
 })();

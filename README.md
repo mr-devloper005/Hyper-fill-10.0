@@ -13,6 +13,7 @@ Chrome side-panel extension (Manifest V3) that fills signup and listing forms fr
 - **Sites Opener:** filter the catalog and open up to 50 sites at once.
 - **Monthly Sites:** pick a month, filter by task, DA or spam score, and open up to 50 sites.
 - **Auto Run:** tick the permission box, filter mapped sites, pick a batch (10/20/30) and how many tabs at once (max 10). HyperFill opens and fills each site; you press Submit. A CAPTCHA shows a notification and a red badge. Closing a tab or pressing Done opens the next site.
+- **Indexing:** IndexNow for sites you own (Bing, Yandex, Naver, Seznam, Yep; not Google), a downloadable backlinks hub page with sitemap, and Google `site:` checks opened 10 at a time.
 
 The profile, passwords included, is stored unencrypted in `chrome.storage.local`.
 
